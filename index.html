@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="icon" href="data:,">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document Forgery Detection — Document Verification</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg: #f5f7fb;
+            --surface: #ffffff;
+            --surface-soft: #f1f5f9;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --muted: #64748b;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --primary-soft: #eff6ff;
+            --teal: #0d9488;
+            --success: #059669;
+            --success-soft: #ecfdf5;
+            --success-border: #a7f3d0;
+            --danger: #dc2626;
+            --danger-soft: #fef2f2;
+            --danger-border: #fecaca;
+            --warn: #b45309;
+            --warn-soft: #fffbeb;
+            --warn-border: #fde68a;
+            --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+            --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.04);
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(125deg, #eef4ff, #ecfeff, #f5f3ff, #fdf2f8, #fefce8);
+            background-size: 300% 300%;
+            animation: bgPaletteShift 18s ease infinite;
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        @keyframes bgPaletteShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* ==============================
+           SPLASH LOADING OVERLAY
+        ============================== */
+        #splash {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background:
+                radial-gradient(circle at 20% 25%, rgba(56, 189, 248, 0.25), transparent 50%),
+                radial-gradient(circle at 80% 30%, rgba(168, 85, 247, 0.22), transparent 50%),
+                radial-gradient(circle at 35% 80%, rgba(20, 184, 166, 0.24), transparent 50%),
+                radial-gradient(circle at 75% 78%, rgba(244, 114, 182, 0.22), transparent 50%),
+                linear-gradient(135deg, #f8fafc, #eef2ff, #ecfeff);
+            background-size: 200% 200%;
+            animation: bgPaletteShift 10s ease infinite;
+            transition: opacity .85s ease, visibility .85s ease, transform .85s ease;
+        }
+
+        #splash.hidden {
+            opacity: 0;
+            visibility: hidden;
+            transform: scale(1.02);
+            pointer-events: none;
+        }
+
+        .splash-badge {
+            width: 64px;
+            height: 64px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, #2563eb, #0d9488, #8b5cf6, #ec4899);
+            background-size: 250% 250%;
+            animation: colorFlow 5s ease infinite, floatSoft 3s ease-in-out infinite;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            color: #ffffff;
+            box-shadow: 0 14px 32px rgba(37, 99, 235, 0.22);
+            margin-bottom: 18px;
+        }
+
+        .splash-logo {
+            font-size: clamp(1.65rem, 4.5vw, 2.8rem);
+            font-weight: 800;
+            letter-spacing: -0.7px;
+            text-align: center;
+            background: linear-gradient(120deg, #2563eb, #0d9488, #7c3aed, #ec4899, #2563eb);
+            background-size: 260% 260%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: fadeUpIn .7s ease both, colorFlow 6s ease infinite;
+        }
+
+        .splash-msg-wrap {
+            margin-top: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            backdrop-filter: blur(10px);
+            box-shadow: var(--shadow-sm);
+            animation: fadeUpIn .7s .15s ease both;
+        }
+
+        .splash-spinner {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            border: 2.5px solid rgba(37, 99, 235, 0.2);
+            border-top-color: var(--primary);
+            border-right-color: var(--teal);
+            animation: spin .75s linear infinite;
+            flex-shrink: 0;
+        }
+
+        .splash-status {
+            font-size: .88rem;
+            font-weight: 600;
+            color: var(--text);
+            transition: opacity .25s ease;
+        }
+
+        .splash-bar {
+            margin-top: 22px;
+            width: min(280px, 78vw);
+            height: 6px;
+            background: rgba(148, 163, 184, 0.24);
+            border-radius: 999px;
+            overflow: hidden;
+            animation: fadeUpIn .7s .25s ease both;
+        }
+
+        .splash-bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #2563eb, #0d9488, #8b5cf6, #ec4899, #f59e0b);
+            background-size: 200% 100%;
+            animation: fillSplash 2s .15s cubic-bezier(.4, 0, .2, 1) forwards, colorFlow 3s linear infinite;
+        }
+
+        @keyframes fillSplash {
+            to { width: 100%; }
+        }
+
+        /* Ambient multi-color faded backdrop */
+        .ambient-bg {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .color-wash {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            animation: colorDrift 14s ease-in-out infinite alternate;
+        }
+
+        .color-wash.w1 {
+            width: 560px;
+            height: 440px;
+            top: -150px;
+            left: -4%;
+            background: radial-gradient(circle, rgba(37, 99, 235, 0.24), rgba(56, 189, 248, 0.05) 70%);
+            animation-delay: 0s;
+        }
+
+        .color-wash.w2 {
+            width: 520px;
+            height: 440px;
+            top: 8%;
+            right: -8%;
+            background: radial-gradient(circle, rgba(13, 148, 136, 0.22), rgba(52, 211, 153, 0.04) 70%);
+            animation-delay: -3s;
+        }
+
+        .color-wash.w3 {
+            width: 500px;
+            height: 400px;
+            top: 38%;
+            left: 12%;
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.20), rgba(192, 132, 252, 0.04) 70%);
+            animation-delay: -6s;
+        }
+
+        .color-wash.w4 {
+            width: 480px;
+            height: 400px;
+            top: 50%;
+            right: 8%;
+            background: radial-gradient(circle, rgba(236, 72, 153, 0.17), rgba(251, 113, 133, 0.04) 70%);
+            animation-delay: -9s;
+        }
+
+        .color-wash.w5 {
+            width: 460px;
+            height: 360px;
+            bottom: -100px;
+            left: 35%;
+            background: radial-gradient(circle, rgba(245, 158, 11, 0.18), rgba(251, 191, 36, 0.04) 70%);
+            animation-delay: -11s;
+        }
+
+        .color-wash.w6 {
+            width: 420px;
+            height: 340px;
+            bottom: 10%;
+            left: -6%;
+            background: radial-gradient(circle, rgba(14, 165, 233, 0.20), rgba(99, 102, 241, 0.04) 70%);
+            animation-delay: -4s;
+        }
+
+        @keyframes colorDrift {
+            0% {
+                opacity: 0.45;
+                transform: translate(0, 0) scale(1);
+            }
+            50% {
+                opacity: 0.85;
+                transform: translate(28px, 18px) scale(1.08);
+            }
+            100% {
+                opacity: 0.55;
+                transform: translate(-20px, -16px) scale(0.96);
+            }
+        }
+
+        @keyframes colorFlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        @keyframes fadeUpIn {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeScaleIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.985);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes floatSoft {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        @keyframes pillColorFade {
+            0%, 100% {
+                background: rgba(37, 99, 235, 0.08);
+                border-color: rgba(37, 99, 235, 0.28);
+                color: #2563eb;
+            }
+            50% {
+                background: rgba(13, 148, 136, 0.1);
+                border-color: rgba(13, 148, 136, 0.32);
+                color: #0d9488;
+            }
+        }
+
+        @keyframes barShimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(140%); }
+        }
+
+        nav, .hero, .main-wrap, .section, footer {
+            position: relative;
+            z-index: 1;
+        }
+
+        .reveal {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity .65s cubic-bezier(.22, 1, .36, 1), transform .65s cubic-bezier(.22, 1, .36, 1);
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* ==============================
+           NAV
+        ============================== */
+        nav {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 clamp(20px, 5vw, 56px);
+            height: 64px;
+        }
+
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: var(--text);
+            letter-spacing: -0.3px;
+        }
+
+        .brand-badge {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #2563eb, #0d9488, #4f46e5);
+            background-size: 200% 200%;
+            animation: colorFlow 7s ease infinite;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+            transition: transform .25s ease;
+        }
+
+        .nav-brand:hover .brand-badge {
+            transform: rotate(-6deg) scale(1.06);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 26px;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: .9rem;
+            font-weight: 600;
+            transition: color .15s;
+        }
+
+        .nav-links a:hover {
+            color: var(--primary);
+        }
+
+        /* ==============================
+           HERO
+        ============================== */
+        .hero {
+            text-align: center;
+            padding: clamp(36px, 6vw, 60px) 20px 28px;
+            max-width: 780px;
+            margin: 0 auto;
+            animation: fadeUpIn .7s cubic-bezier(.22, 1, .36, 1) both;
+        }
+
+        .hero-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid #bfdbfe;
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: .78rem;
+            font-weight: 700;
+            margin-bottom: 16px;
+            animation: pillColorFade 6s ease-in-out infinite;
+        }
+
+        .hero h1 {
+            font-size: clamp(1.9rem, 4.5vw, 3rem);
+            font-weight: 800;
+            letter-spacing: -0.8px;
+            line-height: 1.15;
+            color: var(--text);
+        }
+
+        .hero h1 span {
+            background: linear-gradient(120deg, #2563eb, #0d9488, #6366f1, #2563eb);
+            background-size: 260% 260%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: colorFlow 6s ease infinite;
+        }
+
+        .hero p {
+            margin: 14px auto 0;
+            max-width: 580px;
+            color: var(--muted);
+            font-size: 1rem;
+            line-height: 1.65;
+        }
+
+        /* ==============================
+           MAIN CONSOLE CARD
+        ============================== */
+        .main-wrap {
+            max-width: 820px;
+            margin: 0 auto;
+            padding: 0 20px 56px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.75);
+            border-radius: 20px;
+            padding: clamp(22px, 4vw, 36px);
+            box-shadow: var(--shadow-md);
+            animation: fadeUpIn .75s .12s cubic-bezier(.22, 1, .36, 1) both;
+            transition: box-shadow .35s ease, border-color .35s ease;
+        }
+
+        .card:hover {
+            border-color: rgba(37, 99, 235, 0.22);
+            box-shadow: 0 18px 42px rgba(37, 99, 235, 0.08), 0 4px 10px rgba(15, 23, 42, 0.04);
+        }
+
+        .step-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: .88rem;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 12px;
+        }
+
+        .step-tag {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--primary-soft);
+            color: var(--primary);
+            font-size: .78rem;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* drop zone */
+        .drop-zone {
+            border: 2px dashed #cbd5e1;
+            background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+            border-radius: 16px;
+            padding: 32px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color .3s ease, background .35s ease, box-shadow .35s ease, transform .25s ease;
+        }
+
+        .drop-zone:hover,
+        .drop-zone.dragover {
+            border-color: var(--primary);
+            background: linear-gradient(135deg, rgba(37, 99, 235, 0.06), rgba(13, 148, 136, 0.07));
+            box-shadow: 0 10px 26px rgba(37, 99, 235, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .drop-icon {
+            width: 52px;
+            height: 52px;
+            margin: 0 auto 12px;
+            border-radius: 14px;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            animation: floatSoft 3.5s ease-in-out infinite;
+            transition: background .3s ease, border-color .3s ease;
+        }
+
+        .drop-zone:hover .drop-icon {
+            background: var(--primary-soft);
+            border-color: #93c5fd;
+        }
+
+        .drop-title {
+            font-size: .98rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .drop-sub {
+            color: var(--muted);
+            font-size: .84rem;
+            margin-top: 4px;
+        }
+
+        .browse-btn {
+            display: inline-block;
+            margin-top: 14px;
+            padding: 8px 18px;
+            border-radius: 10px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            color: var(--text);
+            font-size: .84rem;
+            font-weight: 700;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .drop-zone:hover .browse-btn {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .preview-wrap {
+            display: none;
+            margin-top: 16px;
+            animation: fadeScaleIn .35s ease both;
+        }
+
+        .drop-preview {
+            max-width: 100%;
+            max-height: 280px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: #ffffff;
+            object-fit: contain;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .file-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 12px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+        }
+
+        .file-meta {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .8rem;
+            color: var(--text);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .clear-btn {
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: var(--muted);
+            border-radius: 8px;
+            padding: 5px 12px;
+            font-size: .78rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+            flex-shrink: 0;
+            transition: color .15s, border-color .15s;
+        }
+
+        .clear-btn:hover {
+            color: var(--danger);
+            border-color: var(--danger-border);
+        }
+
+        #imageInput {
+            display: none;
+        }
+
+        /* mode selector */
+        .mode-section {
+            margin-top: 24px;
+        }
+
+        .mode-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+        }
+
+        .mode-card {
+            text-align: left;
+            padding: 14px 16px;
+            border-radius: 14px;
+            border: 1.5px solid var(--border);
+            background: var(--surface);
+            cursor: pointer;
+            font-family: inherit;
+            transition: border-color .28s ease, background .28s ease, box-shadow .28s ease, transform .2s ease;
+        }
+
+        .mode-card:hover {
+            border-color: #93c5fd;
+            transform: translateY(-2px);
+        }
+
+        .mode-card.active {
+            border-color: var(--primary);
+            background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(13, 148, 136, 0.06));
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12), 0 0 0 3px rgba(37, 99, 235, 0.08);
+        }
+
+        .mode-card-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: .9rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .mode-card-desc {
+            font-size: .78rem;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        .mode-radio {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid #cbd5e1;
+            display: inline-block;
+            position: relative;
+        }
+
+        .mode-card.active .mode-radio {
+            border-color: var(--primary);
+            background: var(--primary);
+            box-shadow: inset 0 0 0 3px #ffffff;
+        }
+
+        /* primary button */
+        .detect-btn {
+            width: 100%;
+            margin-top: 24px;
+            padding: 15px 20px;
+            background: linear-gradient(120deg, #2563eb, #0284c7, #0d9488, #2563eb);
+            background-size: 240% 240%;
+            animation: colorFlow 6s ease infinite;
+            border: none;
+            border-radius: 12px;
+            color: #ffffff;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 6px 20px rgba(37, 99, 235, 0.28);
+            transition: transform .2s ease, box-shadow .25s ease, filter .25s ease;
+        }
+
+        .detect-btn::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.22) 50%, transparent 75%);
+            transform: translateX(-100%);
+            transition: transform .65s ease;
+        }
+
+        .detect-btn:hover:not(:disabled)::after {
+            transform: translateX(100%);
+        }
+
+        .detect-btn:hover:not(:disabled) {
+            filter: brightness(1.06);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 26px rgba(13, 148, 136, 0.32);
+        }
+
+        .detect-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2.5px solid rgba(255, 255, 255, 0.35);
+            border-top-color: #ffffff;
+            animation: spin .7s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* progress */
+        .progress-wrap {
+            margin-top: 18px;
+            display: none;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: .8rem;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 8px;
+            background: var(--surface-soft);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #2563eb, #0d9488, #38bdf8, #2563eb);
+            background-size: 200% 100%;
+            animation: colorFlow 2.5s linear infinite;
+            border-radius: 999px;
+            transition: width .2s;
+        }
+
+        /* results */
+        .result-area {
+            margin-top: 26px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            display: none;
+            animation: fadeScaleIn .4s cubic-bezier(.22, 1, .36, 1) both;
+        }
+
+        .result-verdict {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 16px 20px;
+            border-radius: 14px;
+            margin-bottom: 18px;
+            font-size: 1.02rem;
+            font-weight: 700;
+            transition: background .35s ease, border-color .35s ease, box-shadow .35s ease;
+        }
+
+        .result-verdict.real {
+            background: linear-gradient(135deg, #ecfdf5, #f0fdfa);
+            border: 1px solid var(--success-border);
+            color: #065f46;
+            box-shadow: 0 6px 20px rgba(5, 150, 105, 0.1);
+        }
+
+        .result-verdict.fake {
+            background: linear-gradient(135deg, #fef2f2, #fff7ed);
+            border: 1px solid var(--danger-border);
+            color: #991b1b;
+            box-shadow: 0 6px 20px rgba(220, 38, 38, 0.1);
+        }
+
+        .result-verdict.warn {
+            background: linear-gradient(135deg, #fffbeb, #fef3c7);
+            border: 1px solid var(--warn-border);
+            color: #92400e;
+            box-shadow: 0 6px 20px rgba(217, 119, 6, 0.08);
+        }
+
+        .verdict-badge {
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: .76rem;
+            font-weight: 800;
+            letter-spacing: .4px;
+        }
+
+        .real .verdict-badge {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .fake .verdict-badge {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .warn .verdict-badge {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .conf-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+        }
+
+        .conf-card {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 16px;
+        }
+
+        .conf-bar-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: .84rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: var(--text);
+        }
+
+        .conf-track {
+            height: 9px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .conf-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width .8s cubic-bezier(.4, 0, .2, 1);
+        }
+
+        .conf-fill.fake-bar {
+            background: linear-gradient(90deg, #ef4444, #f97316);
+        }
+
+        .conf-fill.real-bar {
+            background: linear-gradient(90deg, #10b981, #0d9488);
+        }
+
+        .images-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 14px;
+            margin-top: 18px;
+        }
+
+        .img-box {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .img-box-label {
+            font-size: .78rem;
+            color: var(--muted);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .4px;
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            background: #ffffff;
+        }
+
+        .img-box img {
+            width: 100%;
+            max-height: 300px;
+            object-fit: contain;
+            display: block;
+            padding: 10px;
+            background: #f8fafc;
+        }
+
+        /* history */
+        .history-section {
+            margin-top: 26px;
+            padding-top: 22px;
+            border-top: 1px solid var(--border);
+            display: none;
+        }
+
+        .history-title {
+            font-size: .82rem;
+            color: var(--muted);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            margin-bottom: 10px;
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .history-item {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: .84rem;
+            color: var(--text);
+            animation: fadeUpIn .35s ease both;
+            transition: background .2s ease, border-color .2s ease;
+        }
+
+        .history-item:hover {
+            background: #ffffff;
+            border-color: #cbd5e1;
+        }
+
+        .history-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .history-dot.fake { background: var(--danger); }
+        .history-dot.real { background: var(--success); }
+
+        /* ==============================
+           SECTIONS (HOW TO USE / ACCURACY / FAQ)
+        ============================== */
+        .section {
+            max-width: 820px;
+            margin: 0 auto;
+            padding: 0 20px 56px;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .section-header h2 {
+            font-size: clamp(1.45rem, 3vw, 2rem);
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .section-header h2 span {
+            color: var(--primary);
+        }
+
+        .section-header p {
+            color: var(--muted);
+            margin-top: 6px;
+            font-size: .95rem;
+        }
+
+        .steps-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+        }
+
+        .step-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 16px;
+            padding: 24px 20px;
+            box-shadow: var(--shadow-sm);
+            transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, background .3s ease;
+        }
+
+        .step-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(37, 99, 235, 0.25);
+            background: linear-gradient(180deg, #ffffff, #f8faff);
+            box-shadow: var(--shadow-md);
+        }
+
+        .step-num {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: var(--primary-soft);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: .95rem;
+            margin-bottom: 14px;
+            transition: background .25s ease, color .25s ease, transform .25s ease;
+        }
+
+        .step-card:hover .step-num {
+            background: linear-gradient(135deg, var(--primary), var(--teal));
+            color: #ffffff;
+            transform: scale(1.08);
+        }
+
+        .step-card h3 {
+            font-size: .96rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .step-card p {
+            font-size: .84rem;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+
+        /* accuracy */
+        .ac-card {
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 20px;
+            padding: clamp(22px, 4vw, 36px);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .metrics-list {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            margin-top: 22px;
+        }
+
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: .86rem;
+            font-weight: 700;
+            margin-bottom: 7px;
+        }
+
+        .metric-track {
+            height: 11px;
+            background: var(--surface-soft);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .metric-fill {
+            height: 100%;
+            border-radius: 999px;
+            position: relative;
+            overflow: hidden;
+            transition: width 1s cubic-bezier(.22, 1, .36, 1);
+        }
+
+        .metric-fill::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+            animation: barShimmer 2.4s ease-in-out infinite;
+        }
+
+        .metric-fill.m1 { background: linear-gradient(90deg, #2563eb, #38bdf8, #2563eb); background-size: 200% 100%; animation: colorFlow 5s ease infinite; }
+        .metric-fill.m2 { background: linear-gradient(90deg, #0d9488, #2dd4bf, #0d9488); background-size: 200% 100%; animation: colorFlow 5s ease infinite; }
+        .metric-fill.m3 { background: linear-gradient(90deg, #0284c7, #6366f1, #0284c7); background-size: 200% 100%; animation: colorFlow 5s ease infinite; }
+        .metric-fill.m4 { background: linear-gradient(90deg, #059669, #14b8a6, #059669); background-size: 200% 100%; animation: colorFlow 5s ease infinite; }
+
+        /* faq */
+        .faq-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .faq-item {
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .faq-q {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            background: transparent;
+            border: none;
+            color: var(--text);
+            font-family: inherit;
+            font-size: .92rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: left;
+            gap: 12px;
+        }
+
+        .faq-q:hover {
+            color: var(--primary);
+        }
+
+        .faq-chevron {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            background: var(--surface-soft);
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: .75rem;
+            transition: transform .25s, background .2s;
+        }
+
+        .faq-item.open .faq-chevron {
+            transform: rotate(180deg);
+            background: var(--primary-soft);
+            color: var(--primary);
+        }
+
+        .faq-a {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height .3s ease;
+            color: var(--muted);
+            font-size: .88rem;
+            line-height: 1.7;
+        }
+
+        .faq-a-inner {
+            padding: 0 20px 16px;
+        }
+
+        .faq-item.open .faq-a {
+            max-height: 260px;
+        }
+
+        /* footer */
+        footer {
+            border-top: 1px solid var(--border);
+            background: #ffffff;
+            text-align: center;
+            padding: 28px 20px;
+            color: var(--muted);
+            font-size: .84rem;
+        }
+
+        footer span {
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        @media (max-width: 560px) {
+            .nav-links { display: none; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+<style>
+button[onclick^="sample"]{border:1px solid #bdd5ff;color:#184ea2;background:#eff6ff;border-radius:20px;padding:7px 15px;cursor:pointer}
+.img-box img{object-fit:contain!important;cursor:zoom-in}
+.img-box img:fullscreen{background:#101828;max-height:100vh!important;width:100vw}
+</style></head>
+<body>
+    <!-- SPLASH LOADING -->
+    <div id="splash" role="status" aria-live="polite">
+        <div class="splash-badge">🛡️</div>
+        <div class="splash-logo">Document Forgery Detection</div>
+        <div class="splash-msg-wrap">
+            <div class="splash-spinner"></div>
+            <div class="splash-status" id="splashStatus">Initializing AI Forensic Engine…</div>
+        </div>
+        <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+    </div>
+
+    <div class="ambient-bg" aria-hidden="true">
+        <div class="color-wash w1"></div>
+        <div class="color-wash w2"></div>
+        <div class="color-wash w3"></div>
+        <div class="color-wash w4"></div>
+        <div class="color-wash w5"></div>
+        <div class="color-wash w6"></div>
+    </div>
+    <!-- NAV -->
+    <nav>
+        <div class="nav-brand">
+            <div class="brand-badge">🛡️</div>
+            <span>Document Forgery Detection</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="#detector">Check Document</a></li>
+            <li><a href="#how-to-use">How It Works</a></li>
+            <li><a href="#accuracy">Limitations</a></li>
+            <li><a href="#faq">FAQ</a></li>
+        </ul>
+    </nav>
+
+    <!-- HERO -->
+    <section class="hero" id="top">
+        <div class="hero-pill">Local research prototype · Image forensics</div>
+        <h1>Inspect IDs and Documents for <span>Signs of Editing</span></h1>
+        <p>Local analysis · Experimental screening only. Scores are uncalibrated and cannot establish authenticity.</p>
+    </section>
+
+    <!-- DETECTOR CARD -->
+    <section id="detector" class="main-wrap">
+        <div class="card">
+            <div class="step-label"><span class="step-tag">1</span> Upload Document Image</div>
+
+            <div class="drop-zone" id="dropZone">
+                <div class="drop-icon">📄</div>
+                <div class="drop-title">Drop your document image here</div>
+                <div class="drop-sub">Supports PNG and JPG up to 20 MB</div>
+                <div class="browse-btn">Choose Image</div>
+                <div class="preview-wrap" id="previewWrap">
+                    <img class="drop-preview" id="dropPreview" alt="Selected document preview" />
+                </div>
+                <input type="file" id="imageInput" accept="image/png,image/jpeg" />
+            </div>
+
+            <div class="file-bar" id="fileBar">
+                <div class="file-meta" id="fileMeta"></div>
+                <button type="button" class="clear-btn" onclick="clearSelectedImage()">Remove</button>
+            </div>
+
+            <div class="mode-section">
+                <div style="margin:16px 0">Try the invoice demo &nbsp; <button type="button" onclick="sample('original')">Original</button> &nbsp; <button type="button" onclick="sample('edited')">Edited</button></div>
+<div class="step-label"><span class="step-tag">2</span> Choose Inspection Mode</div>
+                <select id="method" onchange="chooseMethod()" style="width:100%;padding:14px;background:white;color:#173667;font:inherit;border-radius:12px;border:1px solid #b3c9df">
+<option value="fantasy">ID card · FantasyID research only</option>
+<option value="compare" selected>ID or document · Compare with trusted copy</option>
+<option value="casia">General image · CASIA v2</option>
+<option value="documents">Document regions · DocTamper</option>
+<option value="legacy">Research demo · __MODEL__</option>
+</select>
+<p id="methodHint" style="line-height:1.55;margin:12px 0;color:#496079"></p>
+<label id="referenceRow" hidden>Trusted original &nbsp;<input id="reference" type="file" accept="image/png,image/jpeg"></label>
+<div class="mode-grid" id="legacyModes" style="display:none">
+                    <button type="button" class="mode-card active" id="i-detect" onclick="setMode('detect')">
+                        <div class="mode-card-title">
+                            <span>Image analysis</span>
+                            <span class="mode-radio"></span>
+                        </div>
+                        <div class="mode-card-desc">Inspect the full image with ELA and Grad-CAM.</div>
+                    </button>
+                    <button type="button" class="mode-card" id="i-explain" onclick="setMode('explain')">
+                        <div class="mode-card-title">
+                            <span>Document scan</span>
+                            <span class="mode-radio"></span>
+                        </div>
+                        <div class="mode-card-desc">Rank 16 overlapping windows and highlight the top three.</div>
+                    </button>
+                </div>
+            </div>
+
+            <button type="button" class="detect-btn" onclick="sendData()" id="detectBtn">
+                <span class="spinner" id="spinner"></span>
+                <span id="btnText">Check Document Now</span>
+            </button>
+
+            <div class="progress-wrap" id="progressWrap">
+                <div class="progress-label">
+                    <span>Checking document…</span>
+                    <span id="pct">0%</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+
+            <div class="result-area" id="resultArea">
+                <div class="result-verdict" id="verdictBox">
+                    <div id="verdictText"></div>
+                    <div class="verdict-badge" id="verdictBadge"></div>
+                </div>
+
+                <div class="conf-grid" id="confGrid">
+                    <div class="conf-card">
+                        <div class="conf-bar-header">
+                            <span id="scoreTitle">Suspicion score</span>
+                            <span id="fakeVal">0%</span>
+                        </div>
+                        <div class="conf-track">
+                            <div class="conf-fill fake-bar" id="fakeBar" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <div class="conf-card">
+                        <div class="conf-bar-header">
+                            <span>Original score</span>
+                            <span id="realVal">0%</span>
+                        </div>
+                        <div class="conf-track">
+                            <div class="conf-fill real-bar" id="realBar" style="width:0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="images-row">
+                    <div class="img-box" id="boxOriginal">
+                        <div class="img-box-label">Uploaded Document</div>
+                        <img id="imgOriginal" alt="Original uploaded document" />
+                    </div>
+                    <div class="img-box" id="boxEla"><div class="img-box-label">ELA · JPEG quality 90</div><img id="ela" alt="Compression residual"></div>
+                    <div class="img-box" id="boxGradcam">
+                        <div class="img-box-label">Model influence</div>
+                        <img id="imgGradcam" alt="GradCAM heatmap" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="history-section" id="historySection">
+                <div class="history-title">Recent Checks</div>
+                <div class="history-list" id="historyList"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- HOW TO USE -->
+    <section id="how-to-use" class="section reveal">
+        <div class="section-header">
+            <h2>How <span>It Works</span></h2>
+            <p>Review compression differences in three steps.</p>
+        </div>
+        <div class="steps-grid">
+            <div class="step-card reveal" style="transition-delay: .05s">
+                <div class="step-num">1</div>
+                <h3>Upload your image</h3>
+                <p>Drag and drop a document scan or click Choose Image. Supports PNG and JPG up to 20 MB.</p>
+            </div>
+            <div class="step-card reveal" style="transition-delay: .15s">
+                <div class="step-num">2</div>
+                <h3>Pick a check mode</h3>
+                <p>Select ID screening, general image analysis or comparison against a known original.</p>
+            </div>
+            <div class="step-card reveal" style="transition-delay: .25s">
+                <div class="step-num">3</div>
+                <h3>Read the results</h3>
+                <p>Each classifier has its own review threshold. A low score can miss edits.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ACCURACY -->
+    <section id="accuracy" class="section reveal">
+        <div class="ac-card">
+            <div class="section-header" style="margin-bottom:0;">
+                <h2>Model <span>limitations</span></h2>
+<p id="metricsWrapper">Forest scores are tree votes, not probabilities. ELA shows compression differences. The demo CNN learned from synthetic order summaries with replaced amounts. It may respond to ink color, sharp edges or compression alone. Real scans, receipts, handwriting and IDs are unvalidated. Use trusted-copy comparison for documents while DocTamper is unavailable. A low score can miss edits.</p></div></div></section>
+<!-- FAQ -->
+    <section id="faq" class="section reveal">
+        <div class="section-header">
+            <h2>Frequently Asked <span>Questions</span></h2>
+            <p>Quick answers about how Document Forgery Detection works.</p>
+        </div>
+        <div class="faq-list" id="faqList"></div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer>Built with ❤️ · <span>Document Forgery Detection</span> Graduate Project © 2027 · Forensic Image Analysis</footer>
+
+    <script>
+        /* =============================
+           SPLASH LOADING & FADE IN
+        ============================= */
+        (function initSplash() {
+            const splash = document.getElementById('splash');
+            const statusEl = document.getElementById('splashStatus');
+            const messages = [
+                'Initializing AI Forensic Engine…',
+                'Loading Image Verification Models…',
+                'Preparing GradCAM Heatmap Visualizer…',
+                'Ready to Verify Documents!'
+            ];
+            let step = 0;
+            const msgTimer = setInterval(() => {
+                step++;
+                if (step < messages.length) {
+                    statusEl.style.opacity = '0';
+                    setTimeout(() => {
+                        statusEl.textContent = messages[step];
+                        statusEl.style.opacity = '1';
+                    }, 180);
+                } else {
+                    clearInterval(msgTimer);
+                }
+            }, 600);
+
+            window.addEventListener('load', () => {
+                setTimeout(() => {
+                    clearInterval(msgTimer);
+                    statusEl.textContent = messages[messages.length - 1];
+                    splash.classList.add('hidden');
+                }, 2200);
+            });
+        })();
+
+        /* =============================
+           MODE TOGGLE
+        ============================= */
+        let imageMode = 'detect';
+
+        function setMode(mode) {
+            imageMode = mode;
+            document.getElementById('i-detect').classList.toggle('active', mode === 'detect');
+            document.getElementById('i-explain').classList.toggle('active', mode === 'explain');
+        }
+
+        /* =============================
+           DROP ZONE & FILE PREVIEW
+        ============================= */
+        const dropZone = document.getElementById('dropZone');
+        const imageInput = document.getElementById('imageInput');
+        const dropPreview = document.getElementById('dropPreview');
+        const previewWrap = document.getElementById('previewWrap');
+        const fileBar = document.getElementById('fileBar');
+        const fileMeta = document.getElementById('fileMeta');
+
+        dropZone.onclick = () => imageInput.click();
+        imageInput.onchange = () => showPreview(imageInput);
+
+        dropZone.ondragover = e => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        };
+        dropZone.ondragleave = () => dropZone.classList.remove('dragover');
+
+        dropZone.ondrop = e => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files && e.dataTransfer.files.length) {
+                imageInput.files = e.dataTransfer.files;
+                showPreview(imageInput);
+            }
+        };
+
+        function showPreview(inp) {
+            const file = inp.files[0];
+            if (!file) return;
+            document.getElementById('resultArea').style.display='none';
+            URL.revokeObjectURL(dropPreview.src);
+            dropPreview.src = URL.createObjectURL(file);
+            previewWrap.style.display = 'block';
+            const sizeLabel = file.size >= 1048576
+                ? `${(file.size / 1048576).toFixed(2)} MB`
+                : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+            fileMeta.textContent = `${file.name} (${sizeLabel})`;
+            fileBar.style.display = 'flex';
+        }
+
+        function clearSelectedImage() {
+            imageInput.value = '';
+            dropPreview.src = '';
+            previewWrap.style.display = 'none';
+            fileBar.style.display = 'none';
+            document.getElementById('resultArea').style.display = 'none';
+        }
+
+        /* =============================
+           SCROLL REVEAL ANIMATIONS
+        ============================= */
+        const revealObserver = new IntersectionObserver(entries => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    revealObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.12 });
+        document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+        /* =============================
+           METRICS ANIMATE ON SCROLL
+        ============================= */
+        const metricObserver = new IntersectionObserver(entries => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.querySelectorAll('.metric-fill').forEach(bar => {
+                        bar.style.width = bar.dataset.width + '%';
+                    });
+                    metricObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.3 });
+        metricObserver.observe(document.getElementById('metricsWrapper'));
+
+        /* =============================
+           FAQ
+        ============================= */
+        const faqs = [
+            {
+                q: 'What types of documents and images are supported?',
+                a: 'Document Forgery Detection accepts scanned documents and images in PNG and JPEG formats up to 20 MB.'
+            },
+            {
+                q: 'How accurate is the forgery detection?',
+                a: 'Real-world accuracy is unknown. Check flagged areas against an independent original.'
+            },
+            {
+                q: 'What does GradCAM do?',
+                a: 'GradCAM highlights the regions in the document image that most influenced the model\'s decision, without proving those areas were edited.'
+            },
+            {
+                q: 'Is my uploaded document stored or used for training?',
+                a: 'No. Uploaded document images are processed in-memory only and discarded immediately after the response is returned.'
+            },
+            {
+                q: 'Can I use Document Forgery Detection via an API?',
+                a: 'Yes — the frontend communicates with a REST API at /api/detect. Send a multipart/form-data request with an "image" file field and "mode" ("image" or "document") field.'
+            },
+            {
+                q: 'What is the maximum image size supported?',
+                a: 'Images up to 20 MB are accepted. For best performance and speed, we recommend images under 5 MB.'
+            }
+        ];
+
+        const faqList = document.getElementById('faqList');
+        faqs.forEach((item, i) => {
+            const el = document.createElement('div');
+            el.className = 'faq-item reveal';
+            el.style.transitionDelay = `${i * 0.06}s`;
+            el.innerHTML = `<button type="button" class="faq-q" onclick="toggleFaq(${i})">${item.q}<div class="faq-chevron">▾</div></button><div class="faq-a"><div class="faq-a-inner">${item.a}</div></div>`;
+            faqList.appendChild(el);
+            revealObserver.observe(el);
+        });
+
+        function toggleFaq(i) {
+            document.querySelectorAll('.faq-item')[i].classList.toggle('open');
+        }
+
+        /* =============================
+           SEND DATA
+        ============================= */
+        const API_BASE = '/api';
+        const method=document.getElementById('method');
+        const reports=__REPORTS__;
+        if(method.selectedOptions[0]?.disabled)method.value='compare';
+        for(const option of method.options){
+            if(option.disabled)option.textContent+=' · unavailable';
+        }
+        document.getElementById('reference').onchange=()=>document.getElementById('resultArea').style.display='none';
+        function chooseMethod(){
+            document.getElementById('legacyModes').style.display=method.value==='legacy'?'grid':'none';
+            document.getElementById('referenceRow').hidden=method.value!=='compare';
+            document.getElementById('resultArea').style.display='none';
+            document.getElementById('methodHint').textContent={
+              fantasy:'Research only. This model failed to generalize to unseen edits. Use a trusted copy for comparisons.',
+              compare:'Choose a known original of the same card or page. Red boxes show visual differences, including possible lighting and alignment changes.',
+              casia:'Detect general image edits. This model was trained on photographs.',
+              documents:'Requires a locally trained DocTamper model. Until then, use comparison with a trusted copy.',
+              legacy:'Research mode. The bundled CNN learned from synthetic order summaries.'
+            }[method.value];
+            const metrics=reports[method.value];
+            if(metrics && metrics.accuracy!=null){
+                const pct=x=>(x*100).toFixed(1)+'%';
+                document.getElementById('methodHint').textContent+=' Held-out '+(method.value==='documents'?'region':'image')+' results · '+pct(metrics.recall)+' of edits flagged · '+pct(metrics.fp/(metrics.fp+metrics.tn))+' of originals flagged.';
+            }
+        }
+        chooseMethod();
+        let recent = [];
+        async function sample(name) {
+            method.value='legacy';chooseMethod();
+            const blob = await (await fetch('/'+name+'.png')).blob();
+            const dt = new DataTransfer();
+            dt.items.add(new File([blob], name+'.png',{type:'image/png'}));
+            imageInput.files=dt.files;
+            showPreview(imageInput);
+        }
+
+        function replayResultFade() {
+            const area = document.getElementById('resultArea');
+            area.style.animation = 'none';
+            void area.offsetWidth;
+            area.style.animation = 'fadeScaleIn .4s cubic-bezier(.22, 1, .36, 1) both';
+        }
+
+        function showStatusBanner(message, type, badgeText) {
+            const area = document.getElementById('resultArea');
+            const box = document.getElementById('verdictBox');
+            area.style.display = 'block';
+            replayResultFade();
+            box.className = `result-verdict ${type}`;
+            document.getElementById('verdictText').textContent = message;
+            document.getElementById('verdictBadge').textContent = badgeText;
+            document.getElementById('confGrid').style.display = 'none';
+            document.getElementById('boxOriginal').style.display = 'none';
+            document.getElementById('boxEla').style.display = document.getElementById('boxGradcam').style.display = 'none';
+        }
+
+        async function sendData() {
+            const image = imageInput.files[0];
+            const selected=method.value, selectedRef=document.getElementById('reference').files[0];
+            if (!image) {
+                showStatusBanner('Please select or drop a document image before checking.', 'warn', 'NO IMAGE');
+                return;
+            }
+
+            const btn = document.getElementById('detectBtn');
+            const spinner = document.getElementById('spinner');
+            const btnText = document.getElementById('btnText');
+            const progWrap = document.getElementById('progressWrap');
+            const fill = document.getElementById('progressFill');
+            const pct = document.getElementById('pct');
+
+            spinner.style.display = 'block';
+            btnText.textContent = 'Checking document…';
+            btn.disabled = true;
+            progWrap.style.display = 'block';
+
+            let prog = 0;
+            const ticker = setInterval(() => {
+                prog = Math.min(prog + Math.random() * 15, 85);
+                fill.style.width = prog + '%';
+                pct.textContent = Math.round(prog) + '%';
+            }, 250);
+
+            const formData = new FormData();
+            formData.append('image', image);
+            formData.append('mode',method.value==='legacy'?(imageMode==='explain'?'document':'image'):method.value);
+            const ref=document.getElementById('reference').files[0];
+            if(method.value==='compare' && ref)formData.append('reference',ref);
+
+            try {
+                const res = await fetch(`${API_BASE}/detect`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!res.ok) {
+                    clearInterval(ticker);
+                    return showStatusBanner((await res.json()).error,'warn','ERROR');
+                }
+                const data = await res.json();
+                clearInterval(ticker);
+                fill.style.width = '100%';
+                pct.textContent = '100%';
+                if(selected===method.value && image===imageInput.files[0] && selectedRef===document.getElementById('reference').files[0])showResult(data, image);
+            } catch (err) {
+                clearInterval(ticker);
+                fill.style.width = '0%';
+                pct.textContent = '0%';
+                showStatusBanner('Could not reach the detection server (/api/detect). Make sure your backend is running.', 'warn', 'OFFLINE');
+                console.error('Document Forgery Detection API error:', err);
+            } finally {
+                setTimeout(() => {
+                    progWrap.style.display = 'none';
+                    fill.style.width = '0%';
+                }, 900);
+                spinner.style.display = 'none';
+                btnText.textContent = 'Check Document Now';
+                btn.disabled = false;
+            }
+        }
+
+        function showResult(data, imageFile) {
+            const area = document.getElementById('resultArea');
+            const box = document.getElementById('verdictBox');
+            const vText = document.getElementById('verdictText');
+            const vBadge = document.getElementById('verdictBadge');
+            const fakeBar = document.getElementById('fakeBar');
+            const realBar = document.getElementById('realBar');
+            const fakeVal = document.getElementById('fakeVal');
+            const realVal = document.getElementById('realVal');
+
+            const label=data.decision, isFake=label==='REVIEW';
+            const fakeP=+(data.score*100).toFixed(1), realP=+(100-fakeP).toFixed(1);
+            const doc=!!data.windows, comparison=data.mode==='compare';
+            const imageRes={explanation:data.overlay || data.gradcam};
+            document.getElementById('boxEla').style.display=data.ela?'block':'none';
+            if(data.ela) document.getElementById('ela').src='data:image/jpeg;base64,'+data.ela;
+            document.querySelector('#boxGradcam .img-box-label').textContent=comparison?data.boxes.length+' regions with visual differences':doc?
+                data.windows.map((w,i)=>'#'+(i+1)+' · '+(100*w.score).toFixed(1)+'%').join('   /   '):
+                'Grad-CAM · Red shows positive influence on suspicion';
+            area.style.display = 'block';
+            replayResultFade();
+            document.getElementById('confGrid').style.display = comparison?'none':'grid';
+
+            box.className = 'result-verdict ' + (data.mode==='fantasy'?'warn':isFake ? 'fake' : 'real');
+            vText.textContent = data.mode==='fantasy'?'FantasyID · Unreliable on unseen cards. Compare with a trusted copy.':comparison?'Visual comparison · Check red boxes against the original':data.model + (data.threshold?' · Review at '+Math.round(data.threshold*100)+'%':'') + (doc?' · Highest window':' · Full image') + (isFake?' · Inspect manually':' · Below review threshold');
+            vBadge.textContent = label;
+            document.getElementById('scoreTitle').textContent=data.mode==='fantasy'?'Experimental edit votes':'Suspicion score';
+
+            requestAnimationFrame(() => {
+                fakeBar.style.width = fakeP + '%';
+                fakeVal.textContent = (fakeP===0 && data.score>0?'<0.1':fakeP) + '%';
+                realBar.style.width = realP + '%';
+                realVal.textContent = realP + '%';
+            });
+
+            const boxOri = document.getElementById('boxOriginal');
+            const boxGrd = document.getElementById('boxGradcam');
+
+            if (imageFile) {
+                URL.revokeObjectURL(document.getElementById('imgOriginal').src);
+                document.getElementById('imgOriginal').src = URL.createObjectURL(imageFile);
+                boxOri.style.display = 'block';
+            } else {
+                boxOri.style.display = 'none';
+            }
+
+            if (typeof imageRes.explanation === 'string' && imageRes.explanation.length) {
+                document.getElementById('imgGradcam').src = 'data:image/jpeg;base64,' + imageRes.explanation;
+                boxGrd.style.display = 'block';
+            } else {
+                boxGrd.style.display = 'none';
+            }
+
+            pushHistory({
+                label,
+                fakeP,
+                mode:data.model,comparison,experimental:data.mode==="fantasy",
+                fileName: imageFile ? imageFile.name : 'Document'
+            });
+        }
+
+        function pushHistory(item) {
+            recent.unshift(item);
+            if (recent.length > 8) recent.pop();
+            const list = document.getElementById('historyList');
+            document.getElementById('historySection').style.display = 'block';
+
+            list.innerHTML = recent.map(h =>
+                `<div class="history-item"><div class="history-dot ${h.label === 'REVIEW' ? 'fake' : 'real'}"></div><div><strong>${h.label}</strong> — ${h.comparison?"Comparison":h.fakeP+(h.experimental?"% edit votes":"% suspicion")} · ${h.fileName.replaceAll('&','&amp;').replaceAll('<','&lt;')} (${h.mode})</div></div>`
+            ).join('');
+        }
+    document.querySelectorAll('.img-box img').forEach(img=>img.onclick=()=>document.fullscreenElement?document.exitFullscreen():img.requestFullscreen());
+    </script>
+</body>
+</html>
+
